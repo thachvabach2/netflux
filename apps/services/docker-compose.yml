@@ -1,0 +1,78 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: netflux
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?thieu POSTGRES_PASSWORD trong .env}
+      # Script init dùng các biến này để tạo user cho từng service
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD:?thieu KC_DB_PASSWORD trong .env}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d netflux" ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - netflux-network
+
+  redis:
+    image: redis:8.10.5-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "127.0.0.1:8025:8025" # web UI
+    networks:
+      - netflux-network
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: start-dev --import-realm
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD}
+      KC_DB_POOL_MAX_SIZE: "20"
+
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?thieu KC_ADMIN_PASSWORD trong .env}
+
+      # Issuer luôn là localhost:8180, nhưng service trong Docker vẫn gọi được qua keycloak:8080
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+
+      # Các biến dưới đây được thay vào file realm lúc import
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_FROM: no-reply@netflux.test
+      SMTP_AUTH: "false"
+      SMTP_STARTTLS: "false"
+      SMTP_USER: unused
+      SMTP_PASSWORD: unused
+
+      WEB_BFF_CLIENT_SECRET: ${WEB_BFF_CLIENT_SECRET:?thieu WEB_BFF_CLIENT_SECRET trong .env}
+      ACCOUNT_SERVICE_CLIENT_SECRET: ${ACCOUNT_SERVICE_CLIENT_SECRET:?thieu ACCOUNT_SERVICE_CLIENT_SECRET trong .env}
+    ports:
+      - "127.0.0.1:8180:8080"
+    volumes:
+      - ./infra/keycloak/import:/opt/keycloak/data/import:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - netflux-network
+
+networks:
+  netflux-network:
+    driver: bridge
+    name: netflux-network
+volumes:
+  postgres-data:

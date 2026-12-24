@@ -1,0 +1,48 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: API-GATEWAY
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  security:
+    oauth2:
+      client:
+        registration:
+          keycloak:
+            client-id: web-bff
+            client-secret: ${WEB_BFF_CLIENT_SECRET}
+            authorization-grant-type: authorization_code
+            scope: openid
+        provider:
+          keycloak:
+            issuer-uri: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/netflux}
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/netflux}
+          audiences: netflux-api
+  cloud:
+    gateway:
+      server:
+        webflux:
+          discovery:
+            locator:
+              enabled: true
+          routes:
+          - id: account-service
+            uri: ${ACCOUNT_SERVICE_URI:lb://ACCOUNT-SERVICE}
+            predicates:
+              - Path=/api/v1/accounts/**
+            filters:
+              - TokenRelay=                  # web: gắn access token; mobile: giữ header sẵn có
+              - RemoveRequestHeader=Cookie   # service phía sau không cần cookie session
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    register-with-eureka: true
+    fetch-registry: true

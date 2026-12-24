@@ -1,0 +1,20 @@
+{
+  "groups": [
+    {
+      "name": "netflux.openapi",
+      "description": "OpenAPI metadata (title, version, description)."
+    },
+    {
+      "name": "netflux.web.exception-handler",
+      "description": "Global RestControllerAdvice → ApiResponse envelope."
+    }
+  ],
+  "properties": [
+    {
+      "name": "netflux.web.exception-handler.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Enable the platform RestControllerAdvice.",
+      "defaultValue": true
+    }
+  ]
+}

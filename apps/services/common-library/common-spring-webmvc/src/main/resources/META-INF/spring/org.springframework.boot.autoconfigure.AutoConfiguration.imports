@@ -1,0 +1,2 @@
+com.netflux.commonlibrary.webmvc.autoconfigure.OpenApiAutoConfiguration
+com.netflux.commonlibrary.webmvc.autoconfigure.WebAutoConfiguration
