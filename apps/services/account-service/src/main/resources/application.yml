@@ -9,14 +9,14 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          issuer-uri: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/netflux}
+          issuer-uri: ${KEYCLOAK_ISSUER}
           audiences:
           - netflux-api
-
+---
 eureka:
   client:
     service-url:
-      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+      defaultZone: ${EUREKA_URL}
     register-with-eureka: true
     fetch-registry: true
 

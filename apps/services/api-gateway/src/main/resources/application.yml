@@ -4,26 +4,29 @@ server:
 spring:
   application:
     name: API-GATEWAY
-  data:
-    redis:
-      host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
   security:
     oauth2:
       client:
-        registration:
+        registration: # Registered OAuth2 client credentials in Keycloak realm
           keycloak:
             client-id: web-bff
             client-secret: ${WEB_BFF_CLIENT_SECRET}
             authorization-grant-type: authorization_code
-            scope: openid
-        provider:
+            scope:
+            - openid
+            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}" # default
+        provider: # Keycloak realm OIDC discovery endpoint (authorization, token, & JWKs)
           keycloak:
-            issuer-uri: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/netflux}
+            issuer-uri: ${KEYCLOAK_ISSUER}
       resourceserver:
         jwt:
-          issuer-uri: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/netflux}
-          audiences: netflux-api
+          issuer-uri: ${KEYCLOAK_ISSUER}
+          audiences:
+          - netflux-api
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
   cloud:
     gateway:
       server:
@@ -32,17 +35,17 @@ spring:
             locator:
               enabled: true
           routes:
-          - id: account-service
-            uri: ${ACCOUNT_SERVICE_URI:lb://ACCOUNT-SERVICE}
-            predicates:
-              - Path=/api/v1/accounts/**
-            filters:
-              - TokenRelay=                  # web: gắn access token; mobile: giữ header sẵn có
-              - RemoveRequestHeader=Cookie   # service phía sau không cần cookie session
-
+            - id: account-service
+              uri: ${ACCOUNT_SERVICE_URI}   # có Eureka thì dùng lb://application-name
+              predicates:
+                - Path=/api/v1/accounts/**
+              filters:
+                - TokenRelay=                  # web: gắn access token; mobile: giữ header sẵn có
+                - RemoveRequestHeader=Cookie   # service phía sau không cần cookie session
+---
 eureka:
   client:
     service-url:
-      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+      defaultZone: ${EUREKA_URL}
     register-with-eureka: true
     fetch-registry: true

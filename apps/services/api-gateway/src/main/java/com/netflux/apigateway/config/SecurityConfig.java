@@ -4,30 +4,24 @@ import java.util.Set;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.annotation.Order;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.oauth2.client.ClientAuthorizationException;
-import org.springframework.security.oauth2.client.web.DefaultReactiveOAuth2AuthorizedClientManager;
 import org.springframework.security.oauth2.client.ReactiveOAuth2AuthorizedClientManager;
 import org.springframework.security.oauth2.client.ReactiveOAuth2AuthorizedClientProviderBuilder;
 import org.springframework.security.oauth2.client.oidc.web.server.logout.OidcClientInitiatedServerLogoutSuccessHandler;
 import org.springframework.security.oauth2.client.registration.ReactiveClientRegistrationRepository;
+import org.springframework.security.oauth2.client.web.DefaultReactiveOAuth2AuthorizedClientManager;
 import org.springframework.security.oauth2.client.web.server.ServerOAuth2AuthorizedClientRepository;
 import org.springframework.security.oauth2.client.web.server.WebSessionServerOAuth2AuthorizedClientRepository;
 import org.springframework.security.web.server.SecurityWebFilterChain;
 import org.springframework.security.web.server.authentication.HttpStatusServerEntryPoint;
 import org.springframework.security.web.server.authentication.RedirectServerAuthenticationSuccessHandler;
 import org.springframework.security.web.server.authentication.logout.WebSessionServerLogoutHandler;
-import org.springframework.security.web.server.context.NoOpServerSecurityContextRepository;
 import org.springframework.security.web.server.csrf.CookieServerCsrfTokenRepository;
 import org.springframework.security.web.server.csrf.CsrfToken;
 import org.springframework.security.web.server.csrf.ServerCsrfTokenRequestAttributeHandler;
-import org.springframework.security.web.server.savedrequest.NoOpServerRequestCache;
-import org.springframework.security.web.server.util.matcher.ServerWebExchangeMatcher;
 import org.springframework.web.server.WebFilter;
 import org.springframework.web.server.WebSession;
 
@@ -35,36 +29,15 @@ import reactor.core.publisher.Mono;
 
 @Configuration
 @EnableWebFluxSecurity
-class SecurityConfig {
+public class SecurityConfig {
 
+    // code here
     /**
      * Mobile: request có "Authorization: Bearer" thì kiểm JWT, không session, không
      * CSRF.
      */
-    @Bean
-    @Order(1)
-    SecurityWebFilterChain mobileChain(ServerHttpSecurity http) {
-        ServerWebExchangeMatcher hasBearer = exchange -> {
-            String auth = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
-            return auth != null && auth.regionMatches(true, 0, "Bearer ", 0, 7)
-                    ? ServerWebExchangeMatcher.MatchResult.match()
-                    : ServerWebExchangeMatcher.MatchResult.notMatch();
-        };
-        return http
-                .securityMatcher(hasBearer)
-                .authorizeExchange(a -> a.anyExchange().authenticated())
-                .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()))
-                .securityContextRepository(NoOpServerSecurityContextRepository.getInstance())
-                .requestCache(c -> c.requestCache(NoOpServerRequestCache.getInstance()))
-                .csrf(ServerHttpSecurity.CsrfSpec::disable)
-                .build();
-    }
 
-    /**
-     * Web: đăng nhập OIDC, token nằm trong session (Redis), trình duyệt chỉ giữ cookie.
-     */
     @Bean
-    @Order(2)
     SecurityWebFilterChain webChain(ServerHttpSecurity http, ReactiveClientRegistrationRepository clients) {
         var logoutSuccess = new OidcClientInitiatedServerLogoutSuccessHandler(clients);
         logoutSuccess.setPostLogoutRedirectUri("{baseUrl}/");
@@ -76,9 +49,9 @@ class SecurityConfig {
                 // API trả 401 thay vì redirect; SPA tự chuyển sang /oauth2/authorization/keycloak
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint(new HttpStatusServerEntryPoint(HttpStatus.UNAUTHORIZED)))
-                // Đích sau đăng nhập để test; đổi thành trang chủ của SPA
+                // Đích sau đăng nhập: chuyển về trang chủ SPA
                 .oauth2Login(o -> o.authenticationSuccessHandler(
-                        new RedirectServerAuthenticationSuccessHandler("/api/v1/accounts/me")))
+                        new RedirectServerAuthenticationSuccessHandler("/")))
                 .csrf(c -> c
                         .csrfTokenRepository(CookieServerCsrfTokenRepository.withHttpOnlyFalse())
                         .csrfTokenRequestHandler(new ServerCsrfTokenRequestAttributeHandler()))
@@ -116,7 +89,8 @@ class SecurityConfig {
     }
 
     /**
-     * Phiên bên Keycloak đã bị thu hồi hoặc hết hạn: hủy session ở gateway và trả 401.
+     * Nếu session ở Keycloak bị thu hồi hoặc hết hạn
+     * -> hủy session ở gateway và return 401.
      */
     @Bean
     WebFilter expiredLoginFilter() {
