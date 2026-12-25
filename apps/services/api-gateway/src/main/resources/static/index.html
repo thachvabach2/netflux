@@ -1,12 +1,117 @@
 <!doctype html>
-<meta charset="utf-8">
-<title>Test BFF</title>
-<p><a href="/oauth2/authorization/keycloak">Đăng nhập</a> · <a href="/api/v1/accounts/me">/api/v1/accounts/me</a></p>
-<form method="post" action="/logout">
-  <input type="hidden" name="_csrf" id="csrf">
-  <button>Đăng xuất</button>
-</form>
-<script>
-  document.getElementById('csrf').value =
-    (document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]+)/) || [])[1] || '';
-</script>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Netflux</title>
+  <link rel="icon" href="data:,">
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 520px; margin: 48px auto; padding: 0 16px; line-height: 1.5; }
+    .card { border: 1px solid #ddd; border-radius: 10px; padding: 20px; }
+    .hidden { display: none; }
+    dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 14px 0 20px; }
+    dt { color: #666; font-weight: 600; }
+    dd { margin: 0; word-break: break-all; font-family: monospace; }
+    .actions { display: flex; gap: 10px; align-items: center; }
+    a.btn, button { padding: 8px 14px; border-radius: 6px; border: 1px solid #ccc; background: #fff; color: #111; text-decoration: none; cursor: pointer; font: inherit; }
+    a.btn.primary { background: #111; color: #fff; border-color: #111; }
+    button.danger { background: #dc2626; color: #fff; border-color: #dc2626; }
+    .err { color: #b91c1c; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <p id="loading">Đang kiểm tra phiên đăng nhập...</p>
+
+    <section id="guest" class="hidden">
+      <h2>Chưa đăng nhập</h2>
+      <a class="btn primary" href="/oauth2/authorization/keycloak">Đăng nhập</a>
+    </section>
+
+    <section id="home" class="hidden">
+      <h2>Trang chủ</h2>
+      <dl>
+        <dt>Email</dt><dd id="email"></dd>
+        <dt>User ID</dt><dd id="userId"></dd>
+        <dt>Session ID</dt><dd id="sessionId"></dd>
+        <dt>Client</dt><dd id="client"></dd>
+      </dl>
+      <div class="actions">
+        <button type="button" id="refresh">Làm mới</button>
+        <form method="post" action="/logout" class="logout-form">
+          <input type="hidden" name="_csrf">
+          <button type="submit" class="danger">Đăng xuất</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="error" class="hidden">
+      <h2>Có lỗi xảy ra</h2>
+      <p id="error-msg" class="err"></p>
+      <div class="actions">
+        <button type="button" id="retry">Thử lại</button>
+        <form method="post" action="/logout" class="logout-form">
+          <input type="hidden" name="_csrf">
+          <button type="submit" class="danger">Đăng xuất</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const show = (name) => {
+      for (const id of ['loading', 'guest', 'home', 'error']) {
+        $(id).classList.toggle('hidden', id !== name);
+      }
+    };
+    const getCookie = (name) => {
+      const m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+      return m ? decodeURIComponent(m[1]) : '';
+    };
+
+    async function loadUser() {
+      show('loading');
+      try {
+        const res = await fetch('/api/v1/accounts/me', {
+          credentials: 'same-origin',
+          cache: 'no-store',
+          redirect: 'manual'
+        });
+        if (res.status === 401 || res.type === 'opaqueredirect') return show('guest');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+
+        const me = await res.json();
+        $('email').textContent = me.email || '—';
+        $('userId').textContent = me.userId || '—';
+        $('sessionId').textContent = me.sessionId || '—';
+        $('client').textContent = me.client || '—';
+        show('home');
+      } catch (err) {
+        $('error-msg').textContent = 'Không gọi được /api/v1/accounts/me (' + err.message + ')';
+        show('error');
+      }
+    }
+
+    for (const form of document.querySelectorAll('.logout-form')) {
+      form.addEventListener('submit', async (e) => {
+        const input = form.querySelector('input[name="_csrf"]');
+        let token = getCookie('XSRF-TOKEN');
+        if (!token) {
+          e.preventDefault();
+          await fetch('/', { credentials: 'same-origin', cache: 'no-store' }).catch(() => {});
+          input.value = getCookie('XSRF-TOKEN');
+          form.submit();
+          return;
+        }
+        input.value = token;
+      });
+    }
+
+    $('refresh').addEventListener('click', loadUser);
+    $('retry').addEventListener('click', loadUser);
+    window.addEventListener('pageshow', (e) => { if (e.persisted) loadUser(); });
+    loadUser();
+  </script>
+</body>
+</html>
