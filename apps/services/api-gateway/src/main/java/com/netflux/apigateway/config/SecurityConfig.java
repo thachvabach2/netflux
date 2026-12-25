@@ -49,9 +49,9 @@ public class SecurityConfig {
                 // API trả 401 thay vì redirect; SPA tự chuyển sang /oauth2/authorization/keycloak
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint(new HttpStatusServerEntryPoint(HttpStatus.UNAUTHORIZED)))
-                // Đích sau đăng nhập: chuyển về trang chủ SPA
+                // Đích sau đăng nhập để test; đổi thành trang chủ của SPA
                 .oauth2Login(o -> o.authenticationSuccessHandler(
-                        new RedirectServerAuthenticationSuccessHandler("/")))
+                        new RedirectServerAuthenticationSuccessHandler("/api/v1/accounts/me")))
                 .csrf(c -> c
                         .csrfTokenRepository(CookieServerCsrfTokenRepository.withHttpOnlyFalse())
                         .csrfTokenRequestHandler(new ServerCsrfTokenRequestAttributeHandler()))
